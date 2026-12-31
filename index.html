@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>벌집 채우기</title>
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="벌집 채우기">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="claude:search" content="육각형 조각을 끌어다 벌집 모양 판을 빈틈없이 채우는 한 손 퍼즐. 조각을 60도씩 돌리고 뒤집으며, 다 채우면 벌이 날아온다.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<style>
+*{touch-action:manipulation}
+:root{color-scheme:light;--bg:#fff6d8;--ink:#4a2f0b;--btn:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#2a1d08;--ink:#ffe9b0;--btn:#453214}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#2a1d08;--ink:#ffe9b0;--btn:#453214}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;-webkit-user-select:none;user-select:none}
+main{max-width:420px;margin:auto;padding:14px}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:22px;margin:0}
+nav{justify-content:center}
+button{font:inherit;font-size:22px;color:var(--ink);background:var(--btn);border:0;border-radius:50%;width:54px;height:54px}
+button:disabled{opacity:.3}
+#board{width:100%;display:block;touch-action:none}
+#msg{text-align:center;min-height:1.4em}
+#pieces{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:10px}
+#pieces div{width:92px;height:92px;display:grid;place-items:center;border-radius:14px;touch-action:none}
+#pieces .on{background:var(--btn)}
+#ghost{position:fixed;left:0;top:0;pointer-events:none;display:none;overflow:visible}
+#bee{position:fixed;font-size:44px;left:-60px;top:35%;pointer-events:none}
+body{background:radial-gradient(circle at 50% 0,#fff3 0,#0000 60%),var(--bg);min-height:100vh}
+h1{font-size:26px;letter-spacing:-.02em}
+#lv{background:var(--btn);border-radius:99px;padding:6px 14px;font-weight:600}
+#board{margin:14px 0}
+button{display:grid;place-items:center;box-shadow:0 3px 0 #b7791f66}
+button:active{transform:translateY(2px);box-shadow:none}
+#rot,#flip{width:62px;height:62px}
+#hint,#reset,#new,#next{width:44px;height:44px}
+main nav{gap:8px}
+#hint,#reset,#new{background:color-mix(in srgb,#ffc933 34%,var(--bg));box-shadow:0 2px 0 #b7791f40;color:color-mix(in srgb,var(--ink) 82%,transparent)}
+#jar{display:flex;align-items:center;gap:4px;margin-left:auto;font-size:13px}
+#snd{margin-left:0!important}
+#hint{margin-left:12px}
+#next:not(:disabled){background:#ffc933;color:#4a2f0b}
+#snd{width:40px;height:40px;margin-left:auto}
+#ghost{filter:drop-shadow(1px 6px 4px #0006)}
+.drip{transform-box:fill-box;transform-origin:top;animation:drip 1.8s ease-in both}
+@keyframes drip{from{transform:scaleY(.2)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.drip{animation:none}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="bevel" x1="0" y1="0" x2=".45" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset=".65" stop-color="#000" stop-opacity=".06"/><stop offset="1" stop-color="#000" stop-opacity=".32"/></linearGradient>
+<radialGradient id="spot"><stop offset="0" stop-color="#fff" stop-opacity=".65"/><stop offset=".45" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<radialGradient id="glow" cx=".5" cy=".8" r=".75"><stop offset="0" stop-color="#fff3b0" stop-opacity=".9"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient>
+<linearGradient id="wax" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6d275"/><stop offset="1" stop-color="#ffe7a3"/></linearGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dc9a2b"/><stop offset="1" stop-color="#c4831f"/></linearGradient>
+</defs></svg>
+<main>
+<header><h1>벌집 채우기</h1><button id="snd"></button><span id="lv"></span></header>
+<svg id="board"></svg>
+<nav><button id="rot" aria-label="60도 회전"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="10" height="10" rx="2"/><path d="M9 4h4a7 7 0 0 1 7 7v3M17 11l3 3 3-3"/></svg></button><button id="flip" aria-label="좌우 반전"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 10v4M12 18v3M9 6v12H3z"/><path d="M15 6v12h6z" fill="currentColor"/></svg></button><button id="hint" aria-label="힌트"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17c0-3-3-4-3-8a6 6 0 0 1 12 0c0 4-3 5-3 8zM9.5 21h5"/></svg></button><button id="reset" aria-label="처음부터"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M7 2v4h4"/></svg></button><button id="new" aria-label="새 문제"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h4l10 10h4M3 17h4L17 7h4M18 4l3 3-3 3M18 14l3 3-3 3"/></svg></button><button id="next" aria-label="다음 단계"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l10 7-10 7z" fill="currentColor"/></svg></button></nav>
+<p id="msg" aria-live="polite"></p>
+<div id="pieces"></div>
+</main>
+<svg id="ghost"></svg>
+<div id="bee" aria-hidden="true"><svg viewBox="0 0 48 40" width="54" height="45"><ellipse cx="20" cy="10" rx="8" ry="10" fill="#fff" stroke="#4a2f0b" stroke-width="1.5" transform="rotate(-25 20 10)"/><ellipse cx="31" cy="11" rx="7" ry="9" fill="#fff" stroke="#4a2f0b" stroke-width="1.5" transform="rotate(20 31 11)"/><ellipse cx="24" cy="25" rx="17" ry="12" fill="#ffc933" stroke="#4a2f0b" stroke-width="2"/><path d="M20 14v22M29 14v22" stroke="#4a2f0b" stroke-width="4"/><circle cx="36" cy="22" r="2" fill="#4a2f0b"/></svg></div>
+<script>
+const $=id=>document.getElementById(id),Q=Math.sqrt(3),S=10;
+const COL=['#ffbe0b','#ee6000','#a3121a','#8fa80e','#471c04','#fffaf0','#f0647c','#b08463','#6f3d86','#24785a','#c4bd8e','#d9480f'];
+let level=1,cells,pieces,sel,drag,ac;
+try{level=+localStorage.getItem('honey-lv')||1}catch(e){}
+function rng(a){return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const key=(q,r)=>q+','+r,DIR=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+const rot=([q,r])=>[-r,q+r],mir=([q,r])=>[-q-r,r];
+function norm(s){
+  s=[...s].sort((a,b)=>a[1]-b[1]||a[0]-b[0]);
+  return s.map(([q,r])=>[q-s[0][0],r-s[0][1]]);
+}
+// 돌리거나 뒤집어 같아지는 모양은 같은 조각으로 본다
+function shapeId(s){
+  const all=[];
+  for(let f=0;f<2;f++){for(let t=0;t<6;t++){s=norm(s.map(rot));all.push(''+s)}s=norm(s.map(mir))}
+  return all.sort()[0];
+}
+function split(r,list,min){
+  for(;;){
+    const free=new Set(list.map(c=>key(...c))),out=[],seen=new Set();let ok=true;
+    for(const start of list){
+      if(!free.delete(key(...start)))continue;
+      const p=[start],size=min+(r()*2|0);
+      while(p.length<size){
+        const f=p.flatMap(([q,w])=>DIR.map(([a,b])=>[q+a,w+b])).filter(c=>free.has(key(...c)));
+        if(!f.length)break;
+        const c=f[r()*f.length|0];free.delete(key(...c));p.push(c);
+      }
+      const id=shapeId(p);
+      if(p.length<min||seen.has(id)){ok=false;break}
+      seen.add(id);out.push(p);
+    }
+    if(ok)return out;
+  }
+}
+// 깬 문제마다 꿀 한 칸. 다섯 칸이면 한 병이고, 같은 문제는 한 번만 센다
+let pid='',solved=[];
+try{solved=JSON.parse(localStorage.getItem('honey-done'))||[]}catch(e){}
+function jar(){
+  if(!$('jar'))return;
+  const n=solved.length,fill=n&&n%5===0?5:n%5,h=fill*3.2,full=Math.floor(n/5);
+  $('jar').innerHTML=`<svg viewBox="0 0 20 24" width="20" height="24" aria-hidden="true"><rect x="3" y="${22-h}" width="14" height="${h}" rx="2" fill="#ffb000"/><rect x="2" y="5" width="16" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="5" y="1" width="10" height="4" rx="1" fill="currentColor"/></svg>`+(full?`<b>×${full}</b>`:'');
+  $('jar').setAttribute('aria-label',`꿀병 ${full}개, 새 병 ${n%5}칸`);
+}
+function reward(){
+  if(solved.includes(pid))return;
+  solved.push(pid);try{localStorage.setItem('honey-done',JSON.stringify(solved))}catch(e){}
+  jar();
+}
+let variant=0,reached=1;
+try{reached=+localStorage.getItem('honey-max')||1}catch(e){}
+// 1~10 작은 벌집, 11~20 큰 벌집(미리 놓인 조각이 줄어듦), 21~30 빈 큰 벌집, 31~40 막힌 방이 있는 벌집
+const LAST=40,GIVEN='33322211114443332211';
+const WALLS=[['0,0'],['0,0','1,0','-1,0','0,1','0,-1','1,-1','-1,1'],['2,-1','-1,2','-1,-1'],['3,0','-3,0','0,3','0,-3','3,-3','-3,3'],['-1,0','0,0','1,0']];
+const radius=()=>level<=10?2:3;
+function load(){
+  level=Math.max(1,Math.min(LAST,level|0));
+  stopBuzz();
+  // v는 '새 문제'로 뽑은 번호. 판 크기는 같고 조각 모양만 달라진다
+  let v=0;try{v=+localStorage.getItem('honey-v'+level)||0}catch(e){}
+  if(variant){v=variant;variant=0;try{localStorage.setItem('honey-v'+level,v)}catch(e){}}
+  const R=radius(),r=rng(level*9973+v*104729);pid=level+':'+v;jar();
+  cells=[];
+  for(let w=-R;w<=R;w++)for(let q=-R;q<=R;q++)if(Math.abs(q+w)<=R)cells.push([q,w]);
+  if(level>30){const wall=WALLS[(level-31)%WALLS.length];cells=cells.filter(c=>!wall.includes(''+c))}
+  pieces=split(r,cells,R===2?3:4).map(p=>{
+    let s=norm(p);for(let t=r()*6|0;t--;)s=norm(s.map(rot));
+    return{s,at:null,sol:p};
+  });
+  const given=pieces.map((_,i)=>i).sort(()=>r()-.5).slice(0,+GIVEN[level-1]||0);
+  given.forEach(i=>{const q=pieces[i];q.at=q.sol;q.s=norm(q.sol)});
+  sel=pieces.findIndex(q=>!q.at);
+  const x=Q*S*R+1.5*S+3,y=x*.87+3;
+  $('board').setAttribute('viewBox',`${-x} ${-y} ${2*x} ${2*y}`);
+  $('bee').getAnimations().forEach(a=>a.cancel());
+  try{localStorage.setItem('honey-lv',level)}catch(e){}
+  draw();
+}
+const xy=(q,r)=>[Q*S*(q+r/2),1.5*S*r];
+const pts=(x,y,k,turn=-Math.PI/2)=>[0,1,2,3,4,5].map(i=>{const a=Math.PI/3*i+turn;return(x+k*Math.cos(a))+','+(y+k*Math.sin(a))}).join(' ');
+// 밀랍 벽과 그 안의 방
+const hole=c=>{const [x,y]=xy(...c);return`<polygon points="${pts(x,y,S)}" fill="#e3a12c" stroke="#b9761a" stroke-width=".5"/><polygon points="${pts(x,y,S*.82)}" fill="url(#wax)" stroke="#fbe08f" stroke-width=".7" stroke-linejoin="round"/>`};
+// 꿀 유리알: 여섯 면을 빛의 방향에 따라 다르게 비춘다
+const FACET=[['#fff',.3],['#000',.06],['#000',.3],['#000',.2],['#fff',.14],['#fff',.4]];
+function blob(s,color){
+  const has=new Set(s.map(c=>''+c));
+  const pairs=s.flatMap(c=>[[1,0],[0,1],[-1,1]].map(([a,b])=>[c[0]+a,c[1]+b]).filter(d=>has.has(''+d)).map(d=>[xy(...c),xy(...d)]));
+  const bridge=(col,w)=>pairs.map(([[x,y],[u,v]])=>`<line x1="${x}" y1="${y}" x2="${u}" y2="${v}" stroke="${col}" stroke-width="${w}"/>`).join('');
+  const body=(col,edge)=>s.map(c=>`<polygon points="${pts(...xy(...c),S-1.3)}" fill="${col}" stroke="${col}" stroke-width="${edge}" stroke-linejoin="round"/>`).join('');
+  return'<g opacity=".76">'+bridge(color,S*.9)+body(color,1.4)+s.map(c=>{
+    const [x,y]=xy(...c),corner=(k,i)=>{const a=Math.PI/3*i-Math.PI/2;return(x+k*Math.cos(a))+','+(y+k*Math.sin(a))};
+    return FACET.map(([f,o],i)=>`<polygon points="${corner(S-1.3,i)} ${corner(S-1.3,i+1)} ${corner(S*.6,i+1)} ${corner(S*.6,i)}" fill="${f}" opacity="${o}"/>`).join('')
+      +`<polygon points="${pts(x,y,S*.6)}" fill="url(#glow)" stroke="${color}" stroke-width=".8" stroke-linejoin="round"/>`
+      +`<ellipse cx="${x-2.1}" cy="${y-2.6}" rx="3.6" ry="2.3" fill="url(#spot)" transform="rotate(-30 ${x-2.1} ${y-2.6})"/>`;
+  }).join('')+'</g>';
+}
+const board=()=>{const b={};pieces.forEach((p,i)=>p.at&&p.at.forEach(c=>b[key(...c)]=i));return b};
+function box(s){
+  const p=s.map(c=>xy(...c)),xs=p.map(v=>v[0]),ys=p.map(v=>v[1]);
+  const x=Math.min(...xs)-Q*S/2,y=Math.min(...ys)-S;
+  return[x,y,Math.max(...xs)+Q*S/2-x,Math.max(...ys)+S-y];
+}
+const art=(p,i)=>blob(p.s,COL[i]);
+function draw(){
+  const b=board(),done=Object.keys(b).length===cells.length;
+  const R=radius(),rim=Q*S*R+1.5*S;
+  $('board').style.filter=done?'drop-shadow(0 0 6px #ffc30099)':'';
+  $('board').innerHTML=`<polygon points="${pts(0,0,rim,0)}" fill="url(#wood)" stroke="#f6c85f" stroke-width="1.5" stroke-linejoin="round"/>`+cells.map(hole).join('')+pieces.map((p,i)=>p.at?blob(p.at,COL[i]):'').join('');
+  $('pieces').textContent='';
+  pieces.forEach((p,i)=>{
+    if(p.at)return;
+    const d=document.createElement('div'),v=box(p.s),k=1.15;
+    d.className=i===sel?'on':'';
+    d.innerHTML=`<svg width="${v[2]*k}" height="${v[3]*k}" viewBox="${v}" style="max-width:90px;max-height:90px">${art(p,i)}</svg>`;
+    d.onpointerdown=e=>start(e,i);$('pieces').append(d);
+  });
+  $('lv').textContent=level+'단계';
+  if(done&&level>=reached){reached=level+1;try{localStorage.setItem('honey-max',reached)}catch(e){}}
+  $('next').disabled=level>=Math.min(reached,LAST);
+  $('msg').innerHTML=done?`꿀이 가득 찼어요! <svg viewBox="0 0 24 24" width="40" height="40" style="vertical-align:-12px" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v3H7zM8 6c-3 2-4 4-4 8s2 7 5 7h6c3 0 5-3 5-7s-1-6-4-8"/><path class="drip" d="M7.5 5.5h9v2.5q0 1.5-1.5 1.5t-1.5 1.5v4a1.5 1.5 0 0 1-3 0v-3q0-1.5-1.5-1.5t-1.5-2z" fill="#ffb000" stroke="none"/></svg>`:'벌집에 꿀을 채워요!';
+}
+let mute=false,stopBuzz=()=>{};
+try{mute=localStorage.getItem('honey-mute')==='1'}catch(e){}
+// 벌 날갯짓: 떨리는 톱니파를 걸러 내고, 벌을 따라 왼쪽에서 오른쪽으로 옮긴다
+function buzz(){
+  if(!ac||mute)return;
+  stopBuzz();
+  const t=ac.currentTime,len=2.6,o=ac.createOscillator(),wob=ac.createOscillator(),depth=ac.createGain(),flap=ac.createOscillator(),fd=ac.createGain(),am=ac.createGain(),lp=ac.createBiquadFilter(),g=ac.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(190,t);o.frequency.linearRampToValueAtTime(250,t+len*.45);o.frequency.linearRampToValueAtTime(180,t+len);
+  wob.frequency.value=7;depth.gain.value=14;wob.connect(depth).connect(o.frequency);
+  flap.frequency.value=31;fd.gain.value=.35;am.gain.value=.65;flap.connect(fd).connect(am.gain);
+  lp.type='lowpass';lp.frequency.value=1100;
+  g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.2,t+.3);g.gain.setValueAtTime(.2,t+len-.6);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  let out=o.connect(am).connect(lp).connect(g);
+  if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.setValueAtTime(-.9,t);p.pan.linearRampToValueAtTime(.9,t+len);out=out.connect(p)}
+  out.connect(ac.destination);
+  const all=[o,wob,flap];all.forEach(n=>{n.start(t);n.stop(t+len)});
+  stopBuzz=()=>{out.disconnect();stopBuzz=()=>{}};
+}
+function sound(f,delay=0,len=.14){
+  if(!ac||mute)return;
+  const t=ac.currentTime+delay,o=ac.createOscillator(),g=ac.createGain();
+  o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*1.5,t+len);
+  g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(g).connect(ac.destination);o.start(t);o.stop(t+len);
+}
+['pointerdown','pointerup'].forEach(n=>addEventListener(n,()=>{const A=window.AudioContext||window.webkitAudioContext;if(A){ac=ac||new A();if(ac.state!=='running')ac.resume()}},true));
+function start(e,i){
+  e.preventDefault();
+  if(e.target.hasPointerCapture(e.pointerId))e.target.releasePointerCapture(e.pointerId);
+  sel=i;drag={i,x:e.clientX,y:e.clientY,moved:false,at:null};
+}
+addEventListener('pointermove',e=>{
+  if(!drag||(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<10))return;
+  const p=pieces[drag.i];
+  if(!drag.moved){drag.moved=true;p.at=null;draw()}
+  const svg=$('board'),vb=svg.viewBox.baseVal,rc=svg.getBoundingClientRect(),k=rc.width/vb.width,v=box(p.s),g=$('ghost');
+  g.setAttribute('viewBox',v);g.setAttribute('width',v[2]*k);g.setAttribute('height',v[3]*k);
+  g.innerHTML=art(p,drag.i);g.style.display='block';
+  const left=e.clientX-v[2]*k/2,top=e.clientY-v[3]*k-30;
+  g.style.transform=`translate(${left}px,${top}px)`;
+  // 첫 번째 칸의 화면 위치에서 가장 가까운 벌집 칸을 찾는다
+  const ux=(left-rc.left)/k+vb.x-v[0],uy=(top-rc.top)/k+vb.y-v[1];
+  const fr=uy/(1.5*S),fq=ux/(Q*S)-fr/2,fs=-fq-fr;
+  let q=Math.round(fq),r=Math.round(fr);const s=Math.round(fs),dq=Math.abs(q-fq),dr=Math.abs(r-fr),ds=Math.abs(s-fs);
+  if(dq>dr&&dq>ds)q=-r-s;else if(dr>ds)r=-q-s;
+  const b=board(),at=p.s.map(([a,c])=>[q+a,r+c]);
+  drag.at=at.every(c=>b[key(...c)]===undefined&&cells.some(d=>''+d===''+c))?at:null;
+  g.style.opacity=drag.at?1:.55;
+});
+function end(cancel){
+  if(!drag)return;
+  const d=drag;drag=null;$('ghost').style.display='none';
+  if(d.moved&&!cancel&&d.at){
+    pieces[d.i].at=d.at;draw();
+    placed();
+  }else draw();
+}
+function placed(){
+    if(Object.keys(board()).length===cells.length){
+      reward();buzz();[784,988,1319].forEach((f,i)=>sound(f,i*.1,.25));
+      if(!matchMedia('(prefers-reduced-motion:reduce)').matches)$('bee').animate([{transform:'translate(0,0)'},{transform:'translate(35vw,-60px)'},{transform:'translate(70vw,40px)'},{transform:'translate(120vw,-40px)'}],{duration:2600});
+    }else sound(280);
+}
+// 놓인 조각을 그대로 두고 남은 빈칸을 채우는 방법을 찾는다
+function solve(b,rest,limit){
+  const vars=rest.map(i=>{
+    const all=new Map();let s=pieces[i].s;
+    for(let f=0;f<2;f++){for(let t=0;t<6;t++){s=norm(s.map(rot));all.set(''+s,s)}s=norm(s.map(mir))}
+    return{i,os:[...all.values()],used:false};
+  });
+  const min=Math.min(...rest.map(i=>pieces[i].s.length)),inside=new Set(cells.map(c=>key(...c)));
+  const empty=k=>inside.has(k)&&b[k]===undefined;
+  let n=0;
+  const dead=()=>{
+    const seen=new Set();
+    return cells.some(c=>{
+      if(!empty(key(...c))||seen.has(key(...c)))return false;
+      const q=[c];seen.add(key(...c));
+      for(let j=0;j<q.length;j++)for(const [a,d] of DIR){const m=[q[j][0]+a,q[j][1]+d],k=key(...m);if(empty(k)&&!seen.has(k)){seen.add(k);q.push(m)}}
+      return q.length<min;
+    });
+  };
+  const go=()=>{
+    const c=cells.find(c=>b[key(...c)]===undefined);if(!c)return[];
+    if(++n>limit)return null;
+    for(const v of vars){
+      if(v.used)continue;
+      for(const s of v.os){
+        const at=s.map(([q,r])=>[q+c[0],r+c[1]]);
+        if(!at.every(d=>empty(key(...d))))continue;
+        at.forEach(d=>b[key(...d)]=v.i);v.used=true;
+        const res=!dead()&&go();
+        if(res){res.push({i:v.i,s,at});return res}
+        at.forEach(d=>delete b[key(...d)]);v.used=false;
+      }
+    }
+    return null;
+  };
+  return dead()?null:go();
+}
+function hint(){
+  if(drag||Object.keys(board()).length===cells.length)return;
+  const all=pieces.map((p,i)=>i),on=all.filter(i=>pieces[i].at);
+  const attempt=(drop,limit)=>{
+    const b=board();
+    for(const k in b)if(drop.includes(b[k]))delete b[k];
+    return solve(b,all.filter(i=>!pieces[i].at||drop.includes(i)),limit);
+  };
+  const found=attempt([],2e5);
+  if(found){
+    const m=found[found.length-1],p=pieces[m.i];p.s=m.s;p.at=m.at;sel=m.i;
+    draw();placed();return;
+  }
+  let drop=on.map(i=>[i]).find(d=>attempt(d,1e4));
+  if(!drop)drop=on.filter(i=>!pieces[i].sol.every(c=>pieces[i].at.some(d=>''+c===''+d)));
+  drop.forEach(i=>pieces[i].at=null);sel=drop[0]??sel;draw();
+  $('msg').textContent=`이어 풀기 어려워 조각 ${drop.length}개를 아래로 뺐어요`;
+}
+$('hint').onclick=hint;
+addEventListener('pointerup',()=>end());
+addEventListener('pointercancel',()=>end(true));
+$('board').onpointerdown=e=>{
+  const rc=e.currentTarget.getBoundingClientRect(),vb=e.currentTarget.viewBox.baseVal,k=rc.width/vb.width;
+  const x=(e.clientX-rc.left)/k+vb.x,y=(e.clientY-rc.top)/k+vb.y;
+  const near=cells.find(c=>{const [a,b]=xy(...c);return Math.hypot(a-x,b-y)<S*.9});
+  const i=near&&board()[key(...near)];
+  if(i!==undefined)start(e,i);
+};
+function turn(f){const p=pieces[sel];if(!p)return;p.at=null;p.s=norm(p.s.map(f));sound(f===rot?520:420,0,.06);draw()}
+$('rot').onclick=()=>turn(rot);
+$('flip').onclick=()=>turn(mir);
+$('new').onclick=()=>{variant=1+Math.floor(Math.random()*1e6);load()};
+$('reset').onclick=load;
+$('next').onclick=()=>{level++;load()};
+const label=()=>{$('snd').innerHTML=`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/><path d="${mute?'M15.5 9.5l5 5M20.5 9.5l-5 5':'M15.5 9q2 3 0 6M18.5 6.5q4 5.5 0 11'}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`;$('snd').setAttribute('aria-label',mute?'소리 켜기':'소리 끄기')};
+$('snd').onclick=()=>{mute=!mute;if(mute)stopBuzz();try{localStorage.setItem('honey-mute',mute?'1':'0')}catch(e){}label();sound(520)};
+label();
+load();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
